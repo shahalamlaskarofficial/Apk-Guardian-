@@ -1,0 +1,40 @@
+name: Auto Unzip Uploaded Packages
+
+on:
+  push:
+    paths:
+      - 'uploads/*.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip archives and clean up
+        run: |
+          shopt -s nullglob
+          for zipfile in uploads/*.zip; do
+            echo "Extracting $zipfile..."
+            unzip -o "$zipfile" -d .
+            rm -f "$zipfile"
+          done
+          if [ -d "uploads" ] && [ -z "$(ls -A uploads)" ]; then
+            rmdir uploads || true
+          fi
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract uploaded project archive"
+            git push
+          else
+            echo "No changes to commit."
+          fi
